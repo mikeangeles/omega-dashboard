@@ -1,0 +1,1052 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OMEGA TITAN - Live Fleet Dashboard</title>
+    <style>
+        :root {
+            --bg-0: #060a13;
+            --bg-1: #0c1220;
+            --bg-2: #111827;
+            --bg-3: #1a2332;
+            --border: rgba(0,212,170,0.1);
+            --border-active: rgba(0,212,170,0.3);
+            --text: #e2e8f0;
+            --text-dim: #4a5568;
+            --text-muted: #2d3748;
+            --green: #00d4aa;
+            --green-glow: rgba(0,212,170,0.15);
+            --red: #ff4757;
+            --red-glow: rgba(255,71,87,0.15);
+            --blue: #3b82f6;
+            --blue-glow: rgba(59,130,246,0.15);
+            --yellow: #f59e0b;
+            --yellow-glow: rgba(245,158,11,0.15);
+            --purple: #8b5cf6;
+            --purple-glow: rgba(139,92,246,0.15);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            background: var(--bg-0);
+            color: var(--text);
+            font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', 'Consolas', monospace;
+            min-height: 100vh;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-image:
+                linear-gradient(rgba(0,212,170,0.02) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0,212,170,0.02) 1px, transparent 1px);
+            background-size: 40px 40px;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .container {
+            max-width: 1060px;
+            margin: 0 auto;
+            padding: 20px 16px;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* Header */
+        .header { text-align: center; padding: 30px 0 20px; }
+        .omega-symbol {
+            font-size: 3em;
+            background: linear-gradient(135deg, var(--green), var(--blue));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-weight: 300;
+        }
+        .brand {
+            font-size: 1.5em; font-weight: 700; letter-spacing: 4px;
+            background: linear-gradient(135deg, var(--green), #fff);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        }
+        .tagline { font-size: 0.7em; color: var(--text-dim); letter-spacing: 3px; margin-top: 4px; }
+        .live-row { display: flex; justify-content: center; align-items: center; gap: 12px; margin-top: 16px; }
+        .live-badge {
+            display: flex; align-items: center; gap: 6px;
+            font-size: 0.7em; color: var(--green);
+            padding: 4px 12px; background: var(--green-glow);
+            border: 1px solid rgba(0,212,170,0.2); border-radius: 20px;
+        }
+        .live-dot { width: 6px; height: 6px; background: var(--green); border-radius: 50%; animation: blink 2s infinite; }
+        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
+        .timestamp { font-size: 0.7em; color: var(--text-dim); }
+        .sound-toggle {
+            background: var(--bg-2); border: 1px solid var(--border); border-radius: 20px;
+            padding: 4px 10px; color: var(--text-dim); cursor: pointer; font-size: 0.7em;
+            font-family: inherit; transition: all 0.2s;
+        }
+        .sound-toggle:hover { border-color: var(--border-active); color: var(--text); }
+        .sound-toggle.active { background: var(--green-glow); color: var(--green); border-color: rgba(0,212,170,0.3); }
+
+        /* Clock Bar */
+        .clock-bar {
+            display: flex; justify-content: center; align-items: center; gap: 24px;
+            background: var(--bg-1); border: 1px solid var(--border); border-radius: 10px;
+            padding: 10px 18px; margin-bottom: 20px; font-size: 0.75em; flex-wrap: wrap;
+        }
+        .clock-item { display: flex; align-items: center; gap: 6px; }
+        .clock-label { color: var(--text-dim); font-size: 0.85em; }
+        .clock-value { color: var(--text); font-weight: 600; }
+        .session-badge { padding: 3px 10px; border-radius: 4px; font-weight: 700; font-size: 0.85em; letter-spacing: 1px; }
+        .session-LONDON { background: var(--blue-glow); color: var(--blue); border: 1px solid rgba(59,130,246,0.3); }
+        .session-LDN_NY { background: var(--green-glow); color: var(--green); border: 1px solid rgba(0,212,170,0.3); }
+        .session-NEW_YORK { background: var(--yellow-glow); color: var(--yellow); border: 1px solid rgba(245,158,11,0.3); }
+        .session-ASIAN { background: var(--red-glow); color: var(--red); border: 1px solid rgba(255,71,87,0.3); }
+        .session-CLOSED { background: rgba(45,55,72,0.3); color: var(--text-dim); border: 1px solid var(--border); }
+
+        /* Hero Stats */
+        .hero-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 24px; }
+        .hero-card {
+            background: var(--bg-1); border: 1px solid var(--border); border-radius: 12px;
+            padding: 18px 16px; text-align: center;
+        }
+        .hero-card.highlight { border-color: rgba(0,212,170,0.25); box-shadow: 0 0 30px rgba(0,212,170,0.05); }
+        .hero-label { font-size: 0.6em; color: var(--text-dim); text-transform: uppercase; letter-spacing: 2px; margin-bottom: 8px; }
+        .hero-value { font-size: 2em; font-weight: 700; line-height: 1; transition: all 0.3s; }
+        .hero-sub { font-size: 0.65em; color: var(--text-dim); margin-top: 4px; }
+
+        /* PHI Crown Jewel Section */
+        .phi-section {
+            background: linear-gradient(135deg, rgba(139,92,246,0.04), rgba(59,130,246,0.04));
+            border: 1px solid rgba(139,92,246,0.2); border-radius: 16px;
+            padding: 24px; margin-bottom: 24px; position: relative; overflow: hidden;
+        }
+        .phi-section::before {
+            content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+            background: linear-gradient(90deg, var(--purple), var(--blue), var(--green), var(--yellow));
+        }
+        .phi-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+        .phi-title { font-size: 1.2em; font-weight: 700; letter-spacing: 2px; color: var(--purple); }
+        .phi-subtitle { font-size: 0.65em; color: var(--text-dim); margin-top: 4px; }
+        .phi-badges { display: flex; gap: 8px; align-items: center; }
+        .phi-badge {
+            background: var(--purple-glow); color: var(--purple);
+            border: 1px solid rgba(139,92,246,0.3); padding: 4px 12px;
+            border-radius: 20px; font-size: 0.7em; font-weight: 700; letter-spacing: 1px;
+        }
+        .phi-mode-badge {
+            padding: 3px 10px; border-radius: 4px; font-size: 0.65em; font-weight: 700; letter-spacing: 1px;
+        }
+        .phi-mode-badge.paper {
+            background: var(--yellow-glow); color: var(--yellow);
+            border: 1px solid rgba(245,158,11,0.3); animation: pulse 2s infinite;
+        }
+        .phi-mode-badge.live {
+            background: var(--green-glow); color: var(--green);
+            border: 1px solid rgba(0,212,170,0.3);
+        }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+        .phi-stats {
+            display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 16px;
+        }
+        .phi-stat-card {
+            background: rgba(139,92,246,0.05); border: 1px solid rgba(139,92,246,0.12);
+            border-radius: 10px; padding: 14px 12px; text-align: center;
+        }
+        .phi-stat-label { font-size: 0.6em; color: var(--text-dim); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; }
+        .phi-stat-value { font-size: 1.6em; font-weight: 700; line-height: 1; color: var(--purple); }
+        .phi-stat-sub { font-size: 0.6em; color: var(--text-dim); margin-top: 3px; }
+
+        /* Section */
+        .section { margin-bottom: 24px; }
+        .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+        .section-title {
+            font-size: 0.7em; color: var(--text-dim); text-transform: uppercase;
+            letter-spacing: 3px; display: flex; align-items: center; gap: 8px;
+        }
+        .section-title::before {
+            content: ''; display: inline-block; width: 3px; height: 14px;
+            background: var(--green); border-radius: 2px;
+        }
+        .section-badge { font-size: 0.65em; padding: 2px 8px; border-radius: 4px; background: var(--bg-2); color: var(--text-dim); }
+
+        /* Scoreboard */
+        .scoreboard { background: var(--bg-1); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+        .scoreboard-table { width: 100%; border-collapse: collapse; font-size: 0.85em; }
+        .scoreboard-table th {
+            text-align: left; color: var(--text-dim); font-size: 0.7em; text-transform: uppercase;
+            letter-spacing: 1px; padding: 14px 16px; background: var(--bg-2); border-bottom: 1px solid var(--border);
+        }
+        .scoreboard-table th:first-child { text-align: center; width: 50px; }
+        .scoreboard-table td { padding: 12px 16px; border-bottom: 1px solid rgba(0,0,0,0.15); }
+        .scoreboard-table tr:last-child td { border-bottom: none; }
+        .scoreboard-table tbody tr { transition: background 0.2s; }
+        .scoreboard-table tbody tr:hover { background: rgba(0,212,170,0.03); }
+        .rank-badge {
+            display: inline-flex; align-items: center; justify-content: center;
+            width: 30px; height: 30px; border-radius: 50%; font-weight: 800; font-size: 0.85em;
+        }
+        .rank-1 { background: linear-gradient(135deg, #FFD700, #FFA500); color: #1a1a2e; box-shadow: 0 0 12px rgba(255,215,0,0.3); }
+        .rank-2 { background: linear-gradient(135deg, #E8E8E8, #A8A8A8); color: #1a1a2e; box-shadow: 0 0 8px rgba(192,192,192,0.2); }
+        .rank-3 { background: linear-gradient(135deg, #CD7F32, #B8860B); color: #1a1a2e; box-shadow: 0 0 8px rgba(205,127,50,0.2); }
+        .rank-default { background: var(--bg-3); color: var(--text-dim); }
+        .sb-bot-name { font-weight: 700; letter-spacing: 1px; }
+        .sb-pips { font-weight: 700; font-size: 1.1em; }
+        .sb-value { font-weight: 600; }
+        .fleet-total-row { background: rgba(0,212,170,0.05) !important; }
+        .fleet-total-row td { font-weight: 700 !important; border-top: 2px solid rgba(0,212,170,0.3); padding-top: 14px; padding-bottom: 14px; }
+        .sb-status { display: inline-block; font-size: 0.65em; padding: 2px 6px; border-radius: 3px; }
+        .sb-status.hot { background: rgba(0,212,170,0.1); color: var(--green); }
+        .sb-status.cold { background: rgba(45,55,72,0.3); color: var(--text-dim); }
+
+        /* Bot color badges */
+        .bot-badge { display: inline-block; font-weight: 700; font-size: 0.7em; padding: 3px 8px; border-radius: 4px; min-width: 70px; text-align: center; }
+        .bot-badge.SAFE { background: rgba(0,212,170,0.1); color: var(--green); }
+        .bot-badge.CORE { background: rgba(59,130,246,0.1); color: var(--blue); }
+        .bot-badge.MAX { background: rgba(245,158,11,0.1); color: var(--yellow); }
+        .bot-badge.PENDULUM { background: rgba(139,92,246,0.1); color: var(--purple); }
+        .bot-badge.IMPULSE { background: rgba(239,68,68,0.1); color: #ef4444; }
+        .bot-badge.NEXUS { background: rgba(6,182,212,0.1); color: #06b6d4; }
+        .bot-badge.CHIMERA { background: rgba(236,72,153,0.1); color: #ec4899; }
+        .bot-badge.ARCHANGEL { background: rgba(251,191,36,0.1); color: #fbbf24; }
+        .bot-badge.MERIDIAN { background: rgba(34,197,94,0.1); color: #22c55e; }
+        .bot-badge.PHI { background: var(--purple-glow); color: var(--purple); border: 1px solid rgba(139,92,246,0.3); }
+
+        /* Equity Curve */
+        .equity-section {
+            background: var(--bg-1); border: 1px solid var(--border); border-radius: 12px;
+            padding: 20px; margin-bottom: 24px; position: relative;
+        }
+        .equity-svg { width: 100%; height: 160px; }
+
+        /* Trade Heatmap */
+        .heatmap-section {
+            background: var(--bg-1); border: 1px solid var(--border); border-radius: 12px;
+            padding: 20px; overflow-x: auto;
+        }
+        .heatmap-grid {
+            display: grid; grid-template-columns: repeat(24, 1fr); gap: 3px;
+            min-width: 600px;
+        }
+        .heatmap-cell {
+            aspect-ratio: 1; border-radius: 4px; display: flex; align-items: center; justify-content: center;
+            font-size: 0.55em; font-weight: 700; position: relative; cursor: default;
+            transition: transform 0.15s;
+        }
+        .heatmap-cell:hover { transform: scale(1.15); z-index: 2; }
+        .heatmap-labels {
+            display: grid; grid-template-columns: repeat(24, 1fr); gap: 3px;
+            margin-top: 4px; min-width: 600px;
+        }
+        .heatmap-label { font-size: 0.5em; color: var(--text-dim); text-align: center; }
+        .heatmap-sessions {
+            display: flex; justify-content: space-between; margin-top: 8px;
+            font-size: 0.6em; gap: 8px; flex-wrap: wrap; min-width: 600px;
+        }
+        .heatmap-session-label {
+            padding: 2px 8px; border-radius: 3px; font-weight: 600;
+        }
+        .heatmap-tooltip {
+            display: none; position: absolute; bottom: calc(100% + 6px); left: 50%;
+            transform: translateX(-50%); background: var(--bg-3); border: 1px solid var(--border-active);
+            border-radius: 6px; padding: 6px 10px; font-size: 1.6em; white-space: nowrap; z-index: 10;
+            pointer-events: none; text-align: center; line-height: 1.4;
+        }
+        .heatmap-cell:hover .heatmap-tooltip { display: block; }
+
+        /* Trade Feed */
+        .feed-item {
+            background: var(--bg-1); border: 1px solid var(--border); border-radius: 10px;
+            padding: 12px 16px; margin-bottom: 8px; display: flex;
+            justify-content: space-between; align-items: center;
+        }
+        .feed-item.win { border-left: 3px solid var(--green); }
+        .feed-item.loss { border-left: 3px solid var(--red); }
+        .feed-item.new-trade { animation: fadeInSlide 0.5s ease; }
+        @keyframes fadeInSlide {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .feed-left { display: flex; gap: 12px; align-items: center; }
+        .feed-info { display: flex; flex-direction: column; gap: 2px; }
+        .feed-pair { font-weight: 600; font-size: 0.9em; }
+        .feed-meta { font-size: 0.7em; color: var(--text-dim); }
+        .feed-pl { font-weight: 700; font-size: 1.1em; }
+        .feed-pl.positive { color: var(--green); }
+        .feed-pl.negative { color: var(--red); }
+        .no-data { text-align: center; color: var(--text-muted); padding: 24px; font-size: 0.8em; letter-spacing: 1px; }
+
+        /* Daily P&L Chart */
+        .pnl-chart-wrap { background: var(--bg-1); border: 1px solid var(--border); border-radius: 12px; padding: 20px; overflow-x: auto; }
+        .pnl-chart { display: flex; align-items: flex-end; gap: 6px; min-height: 180px; padding-top: 30px; position: relative; }
+        .pnl-bar-group { display: flex; flex-direction: column; align-items: center; flex: 1; min-width: 48px; position: relative; }
+        .pnl-bar-container { width: 100%; display: flex; flex-direction: column; align-items: center; position: relative; height: 140px; justify-content: flex-end; }
+        .pnl-bar {
+            width: 70%; max-width: 52px; border-radius: 4px 4px 0 0; min-height: 2px;
+            transition: all 0.4s ease; position: relative; cursor: pointer;
+        }
+        .pnl-bar.positive { background: linear-gradient(180deg, var(--green), rgba(0,212,170,0.6)); box-shadow: 0 0 8px rgba(0,212,170,0.15); }
+        .pnl-bar.negative { background: linear-gradient(180deg, rgba(255,71,87,0.6), var(--red)); box-shadow: 0 0 8px rgba(255,71,87,0.15); border-radius: 0 0 4px 4px; }
+        .pnl-bar:hover { filter: brightness(1.3); }
+        .pnl-bar-tooltip {
+            display: none; position: absolute; bottom: calc(100% + 8px); left: 50%;
+            transform: translateX(-50%); background: var(--bg-3); border: 1px solid var(--border-active);
+            border-radius: 8px; padding: 8px 12px; font-size: 0.7em; white-space: nowrap;
+            z-index: 10; pointer-events: none; text-align: center; line-height: 1.6;
+        }
+        .pnl-bar:hover .pnl-bar-tooltip { display: block; }
+        .pnl-bar-date { font-size: 0.6em; color: var(--text-dim); margin-top: 6px; white-space: nowrap; }
+        .pnl-bar-pips { font-size: 0.6em; font-weight: 600; margin-top: 2px; }
+        .pnl-cumulative-row {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); gap: 12px; flex-wrap: wrap;
+        }
+        .pnl-cum-item { display: flex; align-items: center; gap: 6px; font-size: 0.7em; }
+        .pnl-cum-label { color: var(--text-dim); }
+        .pnl-cum-value { font-weight: 700; }
+        .pnl-no-data { text-align: center; color: var(--text-muted); padding: 40px 0; font-size: 0.8em; letter-spacing: 1px; }
+        .pnl-cum-line-svg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; }
+
+        /* Footer */
+        .footer { text-align: center; padding: 30px 0 16px; font-size: 0.6em; color: var(--text-muted); letter-spacing: 2px; }
+        .footer a { color: var(--text-dim); text-decoration: none; }
+
+        /* Mobile */
+        @media (max-width: 768px) {
+            .hero-grid { grid-template-columns: repeat(2, 1fr); }
+            .hero-value { font-size: 1.4em; }
+            .clock-bar { gap: 12px; }
+            .scoreboard-table { font-size: 0.75em; }
+            .scoreboard-table th:nth-child(5), .scoreboard-table td:nth-child(5) { display: none; }
+            .scoreboard-table th:nth-child(7), .scoreboard-table td:nth-child(7) { display: none; }
+            .phi-stats { grid-template-columns: repeat(2, 1fr); }
+            .phi-stat-value { font-size: 1.3em; }
+        }
+        @media (max-width: 480px) {
+            .container { padding: 10px; }
+            .hero-grid { grid-template-columns: repeat(2, 1fr); }
+            .phi-section { padding: 14px; }
+            .phi-title { font-size: 1em; }
+            .scoreboard-table th:nth-child(4), .scoreboard-table td:nth-child(4) { display: none; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+
+    <!-- Header -->
+    <div class="header">
+        <div class="omega-symbol">&Omega;</div>
+        <div class="brand">OMEGA TITAN</div>
+        <div class="tagline">PIP HUNTERS COMMAND CENTER</div>
+        <div class="live-row">
+            <div class="live-badge"><div class="live-dot"></div>LIVE</div>
+            <div class="timestamp" id="timestamp">--</div>
+            <button class="sound-toggle" id="sound-toggle" onclick="toggleSound()" title="Trade alert sounds">&#x1F514; OFF</button>
+        </div>
+    </div>
+
+    <!-- Clock Bar -->
+    <div class="clock-bar">
+        <div class="clock-item"><span class="clock-label">LONDON</span><span class="clock-value" id="clock-london">--:--</span></div>
+        <div class="clock-item"><span class="clock-label">NEW YORK</span><span class="clock-value" id="clock-ny">--:--</span></div>
+        <div class="clock-item"><span class="clock-label">TOKYO</span><span class="clock-value" id="clock-tokyo">--:--</span></div>
+        <div class="clock-item"><span class="clock-label">SESSION</span><span class="session-badge session-CLOSED" id="session-badge">--</span></div>
+    </div>
+
+    <!-- Hero Stats -->
+    <div class="hero-grid">
+        <div class="hero-card highlight">
+            <div class="hero-label">All-Time Pips</div>
+            <div class="hero-value" style="color:var(--green)" id="total-pips">--</div>
+            <div class="hero-sub">fleet collected</div>
+        </div>
+        <div class="hero-card">
+            <div class="hero-label">All-Time P&L</div>
+            <div class="hero-value" id="total-pl">--</div>
+            <div class="hero-sub">fleet realized</div>
+        </div>
+        <div class="hero-card">
+            <div class="hero-label">Fleet</div>
+            <div class="hero-value" style="color:var(--green)" id="fleet-status">--</div>
+            <div class="hero-sub">bots online</div>
+        </div>
+        <div class="hero-card">
+            <div class="hero-label">Win Rate</div>
+            <div class="hero-value" id="win-rate">--</div>
+            <div class="hero-sub">all-time</div>
+        </div>
+    </div>
+
+    <!-- PHI Crown Jewel Section -->
+    <div class="phi-section" id="phi-section" style="display:none">
+        <div class="phi-header">
+            <div>
+                <div class="phi-title">PHI WAVE SCALPER</div>
+                <div class="phi-subtitle">Enter at Wave 2, Ride Wave 3 &mdash; H1 Fibonacci Extension</div>
+            </div>
+            <div class="phi-badges">
+                <span class="phi-badge">v2</span>
+                <span class="phi-mode-badge paper" id="phi-mode-badge">PAPER</span>
+            </div>
+        </div>
+        <div class="phi-stats">
+            <div class="phi-stat-card">
+                <div class="phi-stat-label">Pips</div>
+                <div class="phi-stat-value" id="phi-pips">--</div>
+                <div class="phi-stat-sub">all-time</div>
+            </div>
+            <div class="phi-stat-card">
+                <div class="phi-stat-label">P&L</div>
+                <div class="phi-stat-value" id="phi-pl" style="color:var(--green)">--</div>
+                <div class="phi-stat-sub">realized</div>
+            </div>
+            <div class="phi-stat-card">
+                <div class="phi-stat-label">Trades</div>
+                <div class="phi-stat-value" id="phi-trades" style="color:var(--blue)">--</div>
+                <div class="phi-stat-sub">executed</div>
+            </div>
+            <div class="phi-stat-card">
+                <div class="phi-stat-label">Win Rate</div>
+                <div class="phi-stat-value" id="phi-wr">--</div>
+                <div class="phi-stat-sub">target 94%</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scoreboard -->
+    <div class="section">
+        <div class="section-header">
+            <div class="section-title">Pip Hunters Scoreboard</div>
+            <div class="section-badge" id="sb-badge">all-time</div>
+        </div>
+        <div class="scoreboard">
+            <table class="scoreboard-table">
+                <thead>
+                    <tr>
+                        <th style="text-align:center">Rank</th>
+                        <th>Bot</th>
+                        <th>Total Pips</th>
+                        <th>Value</th>
+                        <th>Trades</th>
+                        <th>Win Rate</th>
+                        <th>Trend</th>
+                    </tr>
+                </thead>
+                <tbody id="scoreboard-body">
+                    <tr><td colspan="7" class="no-data">LOADING SCOREBOARD...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Equity Curve -->
+    <div class="section">
+        <div class="section-header">
+            <div class="section-title">Equity Curve</div>
+            <div class="section-badge" id="equity-badge">--</div>
+        </div>
+        <div class="equity-section" id="equity-section">
+            <div class="no-data">LOADING EQUITY CURVE...</div>
+        </div>
+    </div>
+
+    <!-- Daily P&L Chart -->
+    <div class="section">
+        <div class="section-header">
+            <div class="section-title">Daily P&L</div>
+            <div class="section-badge" id="pnl-badge">--</div>
+        </div>
+        <div class="pnl-chart-wrap" id="pnl-chart-wrap">
+            <div class="pnl-no-data">LOADING DAILY P&L...</div>
+        </div>
+    </div>
+
+    <!-- Trade Heatmap -->
+    <div class="section">
+        <div class="section-header">
+            <div class="section-title">Trade Heatmap</div>
+            <div class="section-badge">by hour (UTC)</div>
+        </div>
+        <div class="heatmap-section" id="heatmap-section">
+            <div class="no-data">LOADING HEATMAP...</div>
+        </div>
+    </div>
+
+    <!-- Today's Trade Feed -->
+    <div class="section">
+        <div class="section-header">
+            <div class="section-title">Today's Trades</div>
+            <div class="section-badge" id="feed-badge">--</div>
+        </div>
+        <div id="trade-feed">
+            <div class="no-data">LOADING...</div>
+        </div>
+    </div>
+
+    <div class="footer">
+        OMEGA TITAN &bull; AUTONOMOUS TRADING FLEET &bull; 10 ENGINES &bull; 4 PAIRS
+    </div>
+
+</div>
+
+<script>
+    // GitHub Pages: fetch from VPS API directly
+    const VPS = 'http://165.227.210.120:8080';
+    const SHARE_TOKEN = 'ph-34307adcb52b';
+    const API_URL = VPS + '/api/share/' + SHARE_TOKEN;
+    const SHARE_PATH = '/share/' + SHARE_TOKEN;
+    const REFRESH_MS = 60000;
+
+    let soundEnabled = false;
+    let prevFeedCount = -1;
+    let prevValues = {};
+    let sparklineData = {};
+    let audioCtx = null;
+
+    function fmtPL(v) { return (v >= 0 ? '+$' : '-$') + Math.abs(v).toFixed(2); }
+    function fmtPips(v) { return (v >= 0 ? '+' : '') + v.toFixed(1) + 'p'; }
+
+    // ── Sound Alerts ──────────────────────────────────────────────
+    function toggleSound() {
+        soundEnabled = !soundEnabled;
+        const btn = document.getElementById('sound-toggle');
+        if (soundEnabled) {
+            btn.textContent = '\u{1F514} ON';
+            btn.classList.add('active');
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        } else {
+            btn.textContent = '\u{1F514} OFF';
+            btn.classList.remove('active');
+        }
+    }
+
+    function playTradeSound(isWin) {
+        if (!soundEnabled || !audioCtx) return;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.type = 'sine';
+        if (isWin) {
+            osc.frequency.setValueAtTime(880, audioCtx.currentTime);
+            osc.frequency.setValueAtTime(1100, audioCtx.currentTime + 0.1);
+            gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.3);
+            osc.start(audioCtx.currentTime);
+            osc.stop(audioCtx.currentTime + 0.3);
+        } else {
+            osc.frequency.setValueAtTime(440, audioCtx.currentTime);
+            osc.frequency.setValueAtTime(330, audioCtx.currentTime + 0.1);
+            gain.gain.setValueAtTime(0.06, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.25);
+            osc.start(audioCtx.currentTime);
+            osc.stop(audioCtx.currentTime + 0.25);
+        }
+    }
+
+    // ── Animated Counters ─────────────────────────────────────────
+    function animateValue(el, endVal, prefix, suffix, duration) {
+        const key = el.id;
+        const startVal = prevValues[key] !== undefined ? prevValues[key] : endVal;
+        prevValues[key] = endVal;
+        if (startVal === endVal) { el.textContent = prefix + endVal.toFixed(suffix === 'p' ? 1 : 2) + (suffix || ''); return; }
+        const range = endVal - startVal;
+        const startTime = performance.now();
+        duration = duration || 800;
+        function update(t) {
+            const elapsed = t - startTime;
+            const progress = Math.min(elapsed / duration, 1);
+            const eased = 1 - Math.pow(1 - progress, 3);
+            const current = startVal + range * eased;
+            if (suffix === 'p') {
+                el.textContent = (current >= 0 ? '+' : '') + current.toFixed(1) + 'p';
+            } else if (suffix === '%') {
+                el.textContent = current.toFixed(1) + '%';
+            } else {
+                el.textContent = (current >= 0 ? '+$' : '-$') + Math.abs(current).toFixed(2);
+            }
+            if (progress < 1) requestAnimationFrame(update);
+        }
+        requestAnimationFrame(update);
+    }
+
+    // ── Sparkline Generator ───────────────────────────────────────
+    function sparklineSVG(values, width, height) {
+        width = width || 60; height = height || 20;
+        if (!values || values.length < 2) return '<svg width="'+width+'" height="'+height+'"></svg>';
+        const max = Math.max(...values.map(Math.abs)) || 1;
+        const pts = values.map(function(v, i) {
+            const x = (i / (values.length - 1)) * width;
+            const y = height / 2 - (v / max) * (height / 2 - 1);
+            return x + ',' + y;
+        });
+        const color = values[values.length - 1] >= 0 ? 'var(--green)' : 'var(--red)';
+        return '<svg width="'+width+'" height="'+height+'" style="vertical-align:middle">' +
+            '<polyline points="'+pts.join(' ')+'" fill="none" stroke="'+color+'" stroke-width="1.5" stroke-linejoin="round"/>' +
+            '</svg>';
+    }
+
+    // ── Clocks ────────────────────────────────────────────────────
+    function updateClocks() {
+        const now = new Date();
+        const opts = { hour: '2-digit', minute: '2-digit', hour12: false };
+        document.getElementById('clock-london').textContent = now.toLocaleTimeString('en-GB', { ...opts, timeZone: 'Europe/London' });
+        document.getElementById('clock-ny').textContent = now.toLocaleTimeString('en-GB', { ...opts, timeZone: 'America/New_York' });
+        document.getElementById('clock-tokyo').textContent = now.toLocaleTimeString('en-GB', { ...opts, timeZone: 'Asia/Tokyo' });
+
+        const londonH = parseInt(now.toLocaleTimeString('en-GB', { hour: '2-digit', hour12: false, timeZone: 'Europe/London' }));
+        const nyH = parseInt(now.toLocaleTimeString('en-GB', { hour: '2-digit', hour12: false, timeZone: 'America/New_York' }));
+        const tokyoH = parseInt(now.toLocaleTimeString('en-GB', { hour: '2-digit', hour12: false, timeZone: 'Asia/Tokyo' }));
+
+        let session = 'CLOSED', sessionClass = 'session-CLOSED';
+        const day = now.getUTCDay();
+        if (day !== 0 && day !== 6) {
+            if (londonH >= 8 && londonH < 12 && nyH >= 9) { session = 'LDN/NY OVERLAP'; sessionClass = 'session-LDN_NY'; }
+            else if (londonH >= 8 && londonH < 17) { session = 'LONDON'; sessionClass = 'session-LONDON'; }
+            else if (nyH >= 9 && nyH < 17) { session = 'NEW YORK'; sessionClass = 'session-NEW_YORK'; }
+            else if (tokyoH >= 9 && tokyoH < 15) { session = 'ASIAN'; sessionClass = 'session-ASIAN'; }
+        }
+        const badge = document.getElementById('session-badge');
+        badge.textContent = session;
+        badge.className = 'session-badge ' + sessionClass;
+    }
+
+    // ── Main Refresh ──────────────────────────────────────────────
+    async function refresh() {
+        try {
+            const res = await fetch(API_URL);
+            const data = await res.json();
+
+            document.getElementById('timestamp').textContent = data.timestamp;
+            document.getElementById('fleet-status').textContent = data.active_bots + '/' + data.total_bots;
+
+            // Scoreboard — separate fleet vs PHI
+            const sb = data.scoreboard;
+            const fleetEntries = [];
+            let phiData = null;
+
+            Object.entries(sb).forEach(function([name, s]) {
+                if (s.is_phi) { phiData = { name: name, stats: s }; }
+                else { fleetEntries.push([name, s]); }
+            });
+
+            fleetEntries.sort(function(a, b) { return b[1].total_pips - a[1].total_pips; });
+
+            const tbody = document.getElementById('scoreboard-body');
+            let fleetPips = 0, fleetPL = 0, fleetTrades = 0, fleetWins = 0;
+            let html = '';
+
+            fleetEntries.forEach(function([name, s], i) {
+                const rank = i + 1;
+                let rankClass = 'rank-default';
+                if (rank === 1) rankClass = 'rank-1';
+                else if (rank === 2) rankClass = 'rank-2';
+                else if (rank === 3) rankClass = 'rank-3';
+
+                const pipsCol = s.total_pips >= 0 ? 'var(--green)' : 'var(--red)';
+                const plCol = s.total_pl >= 0 ? 'var(--green)' : 'var(--red)';
+                const wrCol = s.win_rate >= 70 ? 'var(--green)' : s.win_rate >= 50 ? 'var(--yellow)' : 'var(--red)';
+
+                fleetPips += s.total_pips;
+                fleetPL += s.total_pl;
+                fleetTrades += s.total_trades;
+                fleetWins += s.total_wins;
+
+                const spark = sparklineData[name] ? sparklineSVG(sparklineData[name]) : '';
+
+                html += '<tr>' +
+                    '<td style="text-align:center"><span class="rank-badge ' + rankClass + '">' + rank + '</span></td>' +
+                    '<td><span class="bot-badge ' + name + '">' + name + '</span></td>' +
+                    '<td><span class="sb-pips" style="color:' + pipsCol + '">' + fmtPips(s.total_pips) + '</span></td>' +
+                    '<td><span class="sb-value" style="color:' + plCol + '">' + fmtPL(s.total_pl) + '</span></td>' +
+                    '<td>' + s.total_trades + 'T</td>' +
+                    '<td style="color:' + wrCol + '">' + (s.total_trades > 0 ? s.win_rate + '%' : '--') + '</td>' +
+                    '<td>' + spark + '</td>' +
+                    '</tr>';
+            });
+
+            const fleetWR = fleetTrades > 0 ? ((fleetWins / fleetTrades) * 100).toFixed(1) : 0;
+            html += '<tr class="fleet-total-row">' +
+                '<td style="text-align:center"></td>' +
+                '<td style="color:var(--green);letter-spacing:2px;font-weight:700">FLEET TOTAL</td>' +
+                '<td><span class="sb-pips" style="color:var(--green)">' + fmtPips(fleetPips) + '</span></td>' +
+                '<td><span class="sb-value" style="color:var(--green)">' + fmtPL(fleetPL) + '</span></td>' +
+                '<td style="color:var(--green)">' + fleetTrades + 'T</td>' +
+                '<td style="color:var(--green)">' + (fleetTrades > 0 ? fleetWR + '%' : '--') + '</td>' +
+                '<td></td></tr>';
+
+            tbody.innerHTML = html;
+
+            // Hero stats with animation
+            animateValue(document.getElementById('total-pips'), fleetPips, '', 'p');
+            document.getElementById('total-pips').style.color = fleetPips >= 0 ? 'var(--green)' : 'var(--red)';
+            animateValue(document.getElementById('total-pl'), fleetPL, '', '$');
+            document.getElementById('total-pl').style.color = fleetPL >= 0 ? 'var(--green)' : 'var(--red)';
+            animateValue(document.getElementById('win-rate'), parseFloat(fleetWR), '', '%');
+            document.getElementById('win-rate').style.color = fleetWR >= 60 ? 'var(--green)' : fleetWR >= 40 ? 'var(--yellow)' : 'var(--text)';
+            document.getElementById('sb-badge').textContent = 'since deploy \u2022 ' + fleetTrades + ' trades';
+
+            // PHI Section
+            if (phiData) {
+                const ps = phiData.stats;
+                document.getElementById('phi-section').style.display = 'block';
+                document.getElementById('phi-pips').textContent = fmtPips(ps.total_pips);
+                document.getElementById('phi-pips').style.color = ps.total_pips >= 0 ? 'var(--purple)' : 'var(--red)';
+                document.getElementById('phi-pl').textContent = fmtPL(ps.total_pl);
+                document.getElementById('phi-pl').style.color = ps.total_pl >= 0 ? 'var(--green)' : 'var(--red)';
+                document.getElementById('phi-trades').textContent = ps.total_trades;
+                document.getElementById('phi-wr').textContent = ps.total_trades > 0 ? ps.win_rate + '%' : '--';
+                document.getElementById('phi-wr').style.color = ps.win_rate >= 90 ? 'var(--green)' : ps.win_rate >= 70 ? 'var(--yellow)' : 'var(--text)';
+            }
+
+            // Trade Feed with sound alerts
+            const tf = document.getElementById('trade-feed');
+            const feeds = data.trade_feed || [];
+            document.getElementById('feed-badge').textContent = feeds.length + ' fills today';
+
+            if (prevFeedCount >= 0 && feeds.length > prevFeedCount) {
+                const newTrades = feeds.slice(0, feeds.length - prevFeedCount);
+                newTrades.forEach(function(t) { playTradeSound(t.pl >= 0); });
+            }
+            prevFeedCount = feeds.length;
+
+            if (feeds.length === 0) {
+                tf.innerHTML = '<div class="no-data">NO TRADES YET TODAY</div>';
+            } else {
+                let fh = '';
+                for (const t of feeds) {
+                    const wl = t.pl >= 0 ? 'win' : 'loss';
+                    const plc = t.pl >= 0 ? 'positive' : 'negative';
+                    const reason = t.reason.replace('_ORDER', '').replace(/_/g, ' ');
+                    fh += '<div class="feed-item ' + wl + '">' +
+                        '<div class="feed-left">' +
+                        '<span class="bot-badge ' + t.bot + '">' + t.bot + '</span>' +
+                        '<div class="feed-info">' +
+                        '<span class="feed-pair">' + (t.instrument || '').replace('_', '/') + '</span>' +
+                        '<span class="feed-meta">' + t.time.substring(11) + ' UTC \u2022 ' + reason + '</span>' +
+                        '</div></div>' +
+                        '<div class="feed-pl ' + plc + '">' + fmtPL(t.pl) + '</div></div>';
+                }
+                tf.innerHTML = fh;
+            }
+
+        } catch (err) {
+            console.error('Refresh error:', err);
+        }
+    }
+
+    // ── Equity Curve ──────────────────────────────────────────────
+    async function refreshEquityCurve() {
+        try {
+            const pnlUrl = VPS + '/api' + SHARE_PATH + '/daily-pnl';
+            const res = await fetch(pnlUrl);
+            const days = await res.json();
+            const wrap = document.getElementById('equity-section');
+
+            if (!days || days.length === 0) {
+                wrap.innerHTML = '<div class="no-data">NO DATA YET</div>';
+                document.getElementById('equity-badge').textContent = '0 days';
+                return;
+            }
+
+            document.getElementById('equity-badge').textContent = fmtPL(days.reduce(function(s,d){return s+d.pl},0));
+
+            let cum = 0;
+            const points = days.map(function(d) { cum += d.pl; return { date: d.date, equity: cum }; });
+
+            const width = 920, height = 150, padL = 50, padR = 10, padT = 10, padB = 30;
+            const plotW = width - padL - padR;
+            const plotH = height - padT - padB;
+
+            const maxEq = Math.max(0, ...points.map(function(p){return p.equity}));
+            const minEq = Math.min(0, ...points.map(function(p){return p.equity}));
+            const range = (maxEq - minEq) || 1;
+
+            function px(i) { return padL + (i / (points.length - 1)) * plotW; }
+            function py(v) { return padT + plotH - ((v - minEq) / range) * plotH; }
+
+            // Build path
+            let pathD = 'M ' + px(0) + ' ' + py(points[0].equity);
+            for (let i = 1; i < points.length; i++) {
+                pathD += ' L ' + px(i) + ' ' + py(points[i].equity);
+            }
+
+            // Area fill path
+            let areaD = pathD + ' L ' + px(points.length-1) + ' ' + py(0) + ' L ' + px(0) + ' ' + py(0) + ' Z';
+
+            // Zero line
+            const zeroY = py(0);
+
+            // Grid lines
+            let gridHtml = '';
+            const steps = 4;
+            for (let i = 0; i <= steps; i++) {
+                const val = minEq + (range / steps) * i;
+                const y = py(val);
+                gridHtml += '<line x1="'+padL+'" y1="'+y+'" x2="'+(width-padR)+'" y2="'+y+'" stroke="rgba(255,255,255,0.04)" stroke-width="1"/>';
+                gridHtml += '<text x="'+(padL-5)+'" y="'+(y+3)+'" text-anchor="end" fill="var(--text-dim)" font-size="8" font-family="monospace">'+fmtPL(val)+'</text>';
+            }
+
+            // Date labels
+            let dateLabels = '';
+            const labelStep = Math.max(1, Math.floor(points.length / 6));
+            for (let i = 0; i < points.length; i += labelStep) {
+                dateLabels += '<text x="'+px(i)+'" y="'+(height-5)+'" text-anchor="middle" fill="var(--text-dim)" font-size="7" font-family="monospace">'+points[i].date.substring(5)+'</text>';
+            }
+            // Always show last date
+            dateLabels += '<text x="'+px(points.length-1)+'" y="'+(height-5)+'" text-anchor="middle" fill="var(--text-dim)" font-size="7" font-family="monospace">'+points[points.length-1].date.substring(5)+'</text>';
+
+            // Dots
+            let dotsHtml = '';
+            for (let i = 0; i < points.length; i++) {
+                const col = points[i].equity >= 0 ? 'var(--green)' : 'var(--red)';
+                dotsHtml += '<circle cx="'+px(i)+'" cy="'+py(points[i].equity)+'" r="3" fill="'+col+'" opacity="0.9"/>';
+            }
+
+            const lastEq = points[points.length-1].equity;
+            const eqColor = lastEq >= 0 ? 'var(--green)' : 'var(--red)';
+
+            wrap.innerHTML =
+                '<svg class="equity-svg" viewBox="0 0 '+width+' '+height+'" preserveAspectRatio="xMidYMid meet">' +
+                '<defs><linearGradient id="eqGrad" x1="0" y1="0" x2="0" y2="1">' +
+                '<stop offset="0%" stop-color="'+eqColor+'" stop-opacity="0.2"/>' +
+                '<stop offset="100%" stop-color="'+eqColor+'" stop-opacity="0.01"/>' +
+                '</linearGradient></defs>' +
+                gridHtml +
+                '<line x1="'+padL+'" y1="'+zeroY+'" x2="'+(width-padR)+'" y2="'+zeroY+'" stroke="rgba(255,255,255,0.1)" stroke-width="1" stroke-dasharray="4,4"/>' +
+                '<path d="'+areaD+'" fill="url(#eqGrad)"/>' +
+                '<path d="'+pathD+'" fill="none" stroke="'+eqColor+'" stroke-width="2.5" stroke-linejoin="round"/>' +
+                dotsHtml +
+                dateLabels +
+                '<text x="'+(px(points.length-1)+5)+'" y="'+(py(lastEq)-8)+'" fill="'+eqColor+'" font-size="10" font-weight="700" font-family="monospace">'+fmtPL(lastEq)+'</text>' +
+                '</svg>';
+
+        } catch (err) {
+            console.error('Equity curve error:', err);
+        }
+    }
+
+    // ── Daily P&L Chart ───────────────────────────────────────────
+    async function refreshPnlChart() {
+        try {
+            const pnlUrl = VPS + '/api' + SHARE_PATH + '/daily-pnl';
+            const res = await fetch(pnlUrl);
+            const days = await res.json();
+            const wrap = document.getElementById('pnl-chart-wrap');
+
+            if (!days || days.length === 0) {
+                wrap.innerHTML = '<div class="pnl-no-data">NO TRADE DATA YET</div>';
+                document.getElementById('pnl-badge').textContent = '0 days';
+                return;
+            }
+
+            document.getElementById('pnl-badge').textContent = days.length + ' days';
+
+            let maxAbs = 0, cumPips = 0;
+            const cumValues = [];
+            for (const d of days) {
+                if (Math.abs(d.pips) > maxAbs) maxAbs = Math.abs(d.pips);
+                cumPips += d.pips;
+                cumValues.push(cumPips);
+            }
+            if (maxAbs === 0) maxAbs = 1;
+
+            let cumMin = Math.min(0, ...cumValues);
+            let cumMax = Math.max(0, ...cumValues);
+            if (cumMax === cumMin) cumMax = cumMin + 1;
+
+            const barHeight = 120, chartH = 140;
+            let barsHtml = '';
+            for (let i = 0; i < days.length; i++) {
+                const d = days[i];
+                const isPos = d.pips >= 0;
+                const cls = isPos ? 'positive' : 'negative';
+                const h = Math.max(2, (Math.abs(d.pips) / maxAbs) * barHeight);
+                const dateParts = d.date.split('-');
+                const dateLabel = dateParts[1] + '/' + dateParts[2];
+                const pipsStr = fmtPips(d.pips);
+                const plStr = fmtPL(d.pl);
+                const wr = d.trades > 0 ? ((d.wins / d.trades) * 100).toFixed(0) : 0;
+                const cumStr = fmtPips(cumValues[i]);
+
+                barsHtml += '<div class="pnl-bar-group">' +
+                    '<div class="pnl-bar-container">' +
+                    '<div class="pnl-bar ' + cls + '" style="height:' + h + 'px">' +
+                    '<div class="pnl-bar-tooltip">' +
+                    '<div style="font-weight:700;color:var(--text)">' + d.date + '</div>' +
+                    '<div style="color:' + (isPos ? 'var(--green)' : 'var(--red)') + '">' + pipsStr + ' / ' + plStr + '</div>' +
+                    '<div>' + d.trades + 'T / ' + wr + '% WR</div>' +
+                    '<div style="color:var(--yellow)">Cum: ' + cumStr + '</div>' +
+                    '</div></div></div>' +
+                    '<div class="pnl-bar-date">' + dateLabel + '</div>' +
+                    '<div class="pnl-bar-pips" style="color:' + (isPos ? 'var(--green)' : 'var(--red)') + '">' + pipsStr + '</div></div>';
+            }
+
+            const totalPips = cumValues[cumValues.length - 1];
+            const totalPl = days.reduce(function(s,d){return s+d.pl},0);
+            const avgPips = totalPips / days.length;
+            const bestDay = days.reduce(function(b,d){return d.pips>b.pips?d:b}, days[0]);
+            const worstDay = days.reduce(function(w,d){return d.pips<w.pips?d:w}, days[0]);
+            const greenDays = days.filter(function(d){return d.pips>=0}).length;
+
+            let cumHtml = '<div class="pnl-cumulative-row">' +
+                '<div class="pnl-cum-item"><span class="pnl-cum-label">CUMULATIVE</span><span class="pnl-cum-value" style="color:' + (totalPips >= 0 ? 'var(--green)' : 'var(--red)') + '">' + fmtPips(totalPips) + '</span></div>' +
+                '<div class="pnl-cum-item"><span class="pnl-cum-label">VALUE</span><span class="pnl-cum-value" style="color:' + (totalPl >= 0 ? 'var(--green)' : 'var(--red)') + '">' + fmtPL(totalPl) + '</span></div>' +
+                '<div class="pnl-cum-item"><span class="pnl-cum-label">AVG/DAY</span><span class="pnl-cum-value" style="color:' + (avgPips >= 0 ? 'var(--green)' : 'var(--red)') + '">' + fmtPips(avgPips) + '</span></div>' +
+                '<div class="pnl-cum-item"><span class="pnl-cum-label">GREEN DAYS</span><span class="pnl-cum-value" style="color:var(--green)">' + greenDays + '/' + days.length + '</span></div>' +
+                '<div class="pnl-cum-item"><span class="pnl-cum-label">BEST</span><span class="pnl-cum-value" style="color:var(--green)">' + bestDay.date.substring(5) + ' ' + fmtPips(bestDay.pips) + '</span></div>' +
+                '<div class="pnl-cum-item"><span class="pnl-cum-label">WORST</span><span class="pnl-cum-value" style="color:var(--red)">' + worstDay.date.substring(5) + ' ' + fmtPips(worstDay.pips) + '</span></div></div>';
+
+            wrap.innerHTML = '<div class="pnl-chart" id="pnl-chart-bars">' + barsHtml + '</div>' + cumHtml;
+
+            // Draw cumulative line
+            requestAnimationFrame(function() {
+                const chart = document.getElementById('pnl-chart-bars');
+                if (!chart) return;
+                const groups = chart.querySelectorAll('.pnl-bar-group');
+                if (groups.length < 2) return;
+                const chartRect = chart.getBoundingClientRect();
+                const points = [];
+                for (let i = 0; i < groups.length; i++) {
+                    const rect = groups[i].querySelector('.pnl-bar-container').getBoundingClientRect();
+                    const cx = rect.left + rect.width / 2 - chartRect.left;
+                    const pct = (cumValues[i] - cumMin) / (cumMax - cumMin);
+                    const cy = chartH - 10 - (pct * (chartH - 20));
+                    points.push({ x: cx, y: cy });
+                }
+                let pathD = 'M ' + points[0].x + ' ' + points[0].y;
+                for (let i = 1; i < points.length; i++) pathD += ' L ' + points[i].x + ' ' + points[i].y;
+
+                const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+                svg.setAttribute('class', 'pnl-cum-line-svg');
+                svg.setAttribute('viewBox', '0 0 ' + chartRect.width + ' ' + chartH);
+                svg.setAttribute('preserveAspectRatio', 'none');
+                svg.style.width = chartRect.width + 'px';
+                svg.style.height = chartH + 'px';
+
+                const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                path.setAttribute('d', pathD);
+                path.setAttribute('fill', 'none');
+                path.setAttribute('stroke', '#f59e0b');
+                path.setAttribute('stroke-width', '2');
+                path.setAttribute('stroke-opacity', '0.7');
+                path.setAttribute('stroke-linejoin', 'round');
+                svg.appendChild(path);
+
+                for (const p of points) {
+                    const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                    circle.setAttribute('cx', p.x);
+                    circle.setAttribute('cy', p.y);
+                    circle.setAttribute('r', '3');
+                    circle.setAttribute('fill', '#f59e0b');
+                    circle.setAttribute('opacity', '0.8');
+                    svg.appendChild(circle);
+                }
+                chart.style.position = 'relative';
+                chart.appendChild(svg);
+            });
+
+        } catch (err) {
+            console.error('PnL chart error:', err);
+        }
+    }
+
+    // ── Trade Heatmap ─────────────────────────────────────────────
+    async function refreshHeatmap() {
+        try {
+            const url = VPS + '/api' + SHARE_PATH + '/heatmap';
+            const res = await fetch(url);
+            const data = await res.json();
+            const wrap = document.getElementById('heatmap-section');
+
+            let maxTrades = 0;
+            for (let h = 0; h < 24; h++) {
+                if (data[h] && data[h].trades > maxTrades) maxTrades = data[h].trades;
+            }
+            if (maxTrades === 0) {
+                wrap.innerHTML = '<div class="no-data">NO TRADE DATA FOR HEATMAP</div>';
+                return;
+            }
+
+            let cellsHtml = '';
+            for (let h = 0; h < 24; h++) {
+                const d = data[h] || { trades: 0, wins: 0, pl: 0, pips: 0 };
+                const intensity = d.trades / maxTrades;
+                let bgColor;
+                if (d.trades === 0) {
+                    bgColor = 'rgba(30,40,55,0.5)';
+                } else if (d.pl >= 0) {
+                    bgColor = 'rgba(0,212,170,' + (0.08 + intensity * 0.4) + ')';
+                } else {
+                    bgColor = 'rgba(255,71,87,' + (0.08 + intensity * 0.4) + ')';
+                }
+                const textColor = d.trades === 0 ? 'var(--text-muted)' : 'var(--text)';
+
+                cellsHtml += '<div class="heatmap-cell" style="background:' + bgColor + ';color:' + textColor + '">' +
+                    (d.trades > 0 ? d.trades : '') +
+                    '<div class="heatmap-tooltip">' +
+                    '<div style="font-weight:700">' + h + ':00 UTC</div>' +
+                    '<div>' + d.trades + ' trades (' + d.wins + 'W)</div>' +
+                    '<div style="color:' + (d.pips >= 0 ? 'var(--green)' : 'var(--red)') + '">' + fmtPips(d.pips) + ' / ' + fmtPL(d.pl) + '</div>' +
+                    '</div></div>';
+            }
+
+            let labelsHtml = '';
+            for (let h = 0; h < 24; h++) {
+                labelsHtml += '<div class="heatmap-label">' + (h < 10 ? '0' : '') + h + '</div>';
+            }
+
+            const sessionsHtml =
+                '<div class="heatmap-sessions">' +
+                '<span class="heatmap-session-label" style="background:var(--red-glow);color:var(--red)">ASIAN 23-07</span>' +
+                '<span class="heatmap-session-label" style="background:var(--blue-glow);color:var(--blue)">LONDON 07-12</span>' +
+                '<span class="heatmap-session-label" style="background:var(--green-glow);color:var(--green)">OVERLAP 12-16</span>' +
+                '<span class="heatmap-session-label" style="background:var(--yellow-glow);color:var(--yellow)">NEW YORK 16-21</span>' +
+                '</div>';
+
+            wrap.innerHTML =
+                '<div class="heatmap-grid">' + cellsHtml + '</div>' +
+                '<div class="heatmap-labels">' + labelsHtml + '</div>' +
+                sessionsHtml;
+
+        } catch (err) {
+            console.error('Heatmap error:', err);
+        }
+    }
+
+    // ── Sparklines Data ───────────────────────────────────────────
+    async function refreshSparklines() {
+        try {
+            const url = VPS + '/api' + SHARE_PATH + '/bot-daily';
+            const res = await fetch(url);
+            sparklineData = await res.json();
+        } catch (err) {
+            console.error('Sparkline error:', err);
+        }
+    }
+
+    // ── Init ──────────────────────────────────────────────────────
+    updateClocks();
+    setInterval(updateClocks, 1000);
+
+    // Load sparklines first, then everything else
+    refreshSparklines().then(function() {
+        refresh();
+        refreshEquityCurve();
+        refreshPnlChart();
+        refreshHeatmap();
+    });
+
+    setInterval(function() {
+        refreshSparklines().then(function() { refresh(); });
+    }, REFRESH_MS);
+    setInterval(refreshPnlChart, REFRESH_MS);
+    setInterval(refreshEquityCurve, REFRESH_MS);
+    setInterval(refreshHeatmap, REFRESH_MS * 5);
+</script>
+
+</body>
+</html>
